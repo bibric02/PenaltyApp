@@ -1,0 +1,114 @@
+@page "/pdf"
+@inject StorageService Store
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>Документ: PDF / Word</PageTitle>
+
+<div class="toolbar noprint">
+    <button onmousedown="event.preventDefault()" @onclick="Back">← Назад</button>
+    <button class="p" onmousedown="event.preventDefault()" @onclick="SavePdf">Зберегти PDF</button>
+    <button class="p" onmousedown="event.preventDefault()" @onclick="SaveWord">Зберегти Word</button>
+    <span class="sep"></span>
+    <button onmousedown="event.preventDefault()" title="Жирний" @onclick='() => Cmd("bold")'><b>B</b></button>
+    <button onmousedown="event.preventDefault()" title="Курсив" @onclick='() => Cmd("italic")'><i>I</i></button>
+    <button onmousedown="event.preventDefault()" title="Підкреслений" @onclick='() => Cmd("underline")'><u>U</u></button>
+    <button onmousedown="event.preventDefault()" title="Маркований список" @onclick='() => Cmd("insertUnorderedList")'>• Список</button>
+    <button onmousedown="event.preventDefault()" title="Заголовок" @onclick='() => Cmd("formatBlock", "<h3>")'>Заголовок</button>
+    <button onmousedown="event.preventDefault()" title="Звичайний текст" @onclick='() => Cmd("formatBlock", "<p>")'>Текст</button>
+    <button onmousedown="event.preventDefault()" title="По лівому краю" @onclick='() => Cmd("justifyLeft")'>⬅</button>
+    <button onmousedown="event.preventDefault()" title="По центру" @onclick='() => Cmd("justifyCenter")'>↔</button>
+    <span class="sep"></span>
+    <label class="btn">🖼 Картинка
+        <input type="file" accept="image/*" hidden onchange="pdfEditor.onFile(this)" />
+    </label>
+    <select @onchange="ImgSize" title="Розмір вибраної картинки (торкніться картинки)">
+        <option value="">Розмір картинки…</option>
+        <option value="25">25%</option>
+        <option value="50">50%</option>
+        <option value="75">75%</option>
+        <option value="100">100%</option>
+    </select>
+    <button @onclick="RemoveImg">Видалити картинку</button>
+    <span class="sep"></span>
+    <label class="fld">Папір
+        <select @bind="size" @bind:after="ApplyPage">
+            <option value="A4">A4</option>
+            <option value="A3">A3</option>
+            <option value="A5">A5</option>
+            <option value="Letter">Letter</option>
+            <option value="Legal">Legal</option>
+        </select>
+    </label>
+    <label class="fld">Орієнтація
+        <select @bind="orient" @bind:after="ApplyPage">
+            <option value="portrait">Книжкова</option>
+            <option value="landscape">Альбомна</option>
+        </select>
+    </label>
+    <label class="fld">Поля, мм
+        <input type="number" min="0" max="50" step="1" @bind="margin" @bind:after="ApplyPage" />
+    </label>
+    <span class="sep"></span>
+    <button @onclick="Refresh">Оновити з даних</button>
+</div>
+
+<div class="noprint hint">
+    Клацніть будь-де в документі й редагуйте: у тексті, у клітинках таблиць, у порожніх місцях для вступу й приміток.
+    Щоб змінити розмір картинки, торкніться її й оберіть розмір. Текст перед таблицями згенеровано з даних, його теж можна змінювати.
+    За замовчуванням — A4, книжкова орієнтація. «Зберегти Word» створює файл .docx (на телефоні — завантаження
+    або меню «Поділитися»), «Зберегти PDF» відкриває друк — оберіть «Зберегти як PDF».
+</div>
+
+<div id="doc" class="paper" contenteditable="true" spellcheck="true"></div>
+
+@code {
+    private string? html;
+    private bool editorReady;
+    private string size = "A4";
+    private string orient = "portrait";
+    private int margin = 10;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var data = await Store.LoadAsync();
+        html = ReportBuilder.Build(data);
+    }
+
+    // Перший рендер відбувається ще до завантаження даних, тому чекаємо, доки html буде готовий.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (editorReady || html is null) return;
+        editorReady = true;
+        await JS.InvokeVoidAsync("pdfEditor.init", html);
+        await ApplyPage();
+    }
+
+    private void Back() => Nav.NavigateTo("");
+
+    private async Task ApplyPage()
+        => await JS.InvokeVoidAsync("pdfEditor.setPage", size, orient, margin);
+
+    private async Task Cmd(string name, string? value = null)
+        => await JS.InvokeVoidAsync("pdfEditor.cmd", name, value);
+
+    private async Task ImgSize(ChangeEventArgs e)
+    {
+        var v = e.Value?.ToString();
+        if (!string.IsNullOrEmpty(v)) await JS.InvokeVoidAsync("pdfEditor.imgWidth", v);
+    }
+
+    private async Task RemoveImg() => await JS.InvokeVoidAsync("pdfEditor.removeImage");
+
+    private async Task Refresh()
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Створити документ заново з даних? Внесені правки буде втрачено.")) return;
+        var data = await Store.LoadAsync();
+        html = ReportBuilder.Build(data);
+        await JS.InvokeVoidAsync("pdfEditor.init", html);
+    }
+
+    private async Task SavePdf() => await JS.InvokeVoidAsync("pdfEditor.print", size, orient, margin);
+
+    private async Task SaveWord() => await JS.InvokeVoidAsync("pdfEditor.exportWord", size, orient, margin);
+}

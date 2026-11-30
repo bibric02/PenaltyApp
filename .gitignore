@@ -1,0 +1,8 @@
+bin/
+obj/
+.idea/
+*.user
+publish/
+dist/
+PenaltyApp.Desktop/web/
+*.zip

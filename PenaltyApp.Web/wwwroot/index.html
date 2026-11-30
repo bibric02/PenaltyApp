@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Пеня та штраф</title>
+    <base href="/" />
+    <meta name="theme-color" content="#1d5fd1" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="PenaltyApp.styles.css" onerror="this.remove()" />
+</head>
+<body>
+    <div id="app"><p style="padding:16px">Завантаження…</p></div>
+    <div id="blazor-error-ui">
+        Сталася помилка. <a href="." class="reload">Перезавантажити</a>
+    </div>
+    <script src="docx.js"></script>
+    <script src="editor.js"></script>
+    <script src="_framework/blazor.webassembly.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('service-worker.js').catch(function () {});
+        }
+    </script>
+</body>
+</html>

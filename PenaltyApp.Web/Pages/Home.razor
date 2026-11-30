@@ -1,0 +1,193 @@
+@page "/"
+@page "/index.html"
+@using System.Globalization
+@inject StorageService Store
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>Розрахунок пені та штрафу</PageTitle>
+
+<main>
+@if (data is null)
+{
+    <p>Завантаження…</p>
+}
+else
+{
+    <div class="noprint">
+        <h1>Розрахунок пені та штрафу за прострочення поставки</h1>
+
+        <section class="card">
+            <h2>Параметри</h2>
+            <div class="params">
+                <label>Пеня, % за день
+                    <input type="number" step="any" min="0" @bind="data.Settings.PenaltyPercent" @bind:after="Changed" /></label>
+                <label>Штраф, % від вартості
+                    <input type="number" step="any" min="0" @bind="data.Settings.FinePercent" @bind:after="Changed" /></label>
+                <label>Штраф при прострочці, днів понад
+                    <input type="number" step="1" min="0" @bind="data.Settings.FineThresholdDays" @bind:after="Changed" /></label>
+            </div>
+        </section>
+
+        <h2>Поставки</h2>
+        @foreach (var d in data.Deliveries)
+        {
+            <section class="card" @key="d.Id">
+                <div class="grid">
+                    <label>Місце поставки (№ військової частини)
+                        <input @bind="d.Place" @bind:after="Changed" /></label>
+                    <label>Дата за заявкою
+                        <input type="date" @bind="d.DueDate" @bind:after="Changed" /></label>
+                    <label>Загальна кількість, кг
+                        <input type="number" step="any" min="0" @bind="d.TotalQty" @bind:after="Changed" /></label>
+                    <label>Загальна вартість, грн
+                        <input type="number" step="any" min="0" @bind="d.TotalValue" @bind:after="Changed" /></label>
+                </div>
+
+                <h3>Фактичні поставки (частини)</h3>
+                @foreach (var p in d.Parts)
+                {
+                    <div class="part" @key="p.Id">
+                        <label>Дата поставки
+                            <input type="date" @bind="p.Date" @bind:after="Changed" /></label>
+                        <label>Кількість, кг
+                            <input type="number" step="any" min="0" @bind="p.Qty" @bind:after="Changed" /></label>
+                        <label>№ накладної
+                            <input @bind="p.Invoice" @bind:after="Changed" /></label>
+                        <label>Дата накладної
+                            <input type="date" @bind="p.InvoiceDate" @bind:after="Changed" /></label>
+                        <button class="x" title="Видалити частину" @onclick="() => RemovePart(d, p)">✕</button>
+                    </div>
+                }
+                <div class="bar">
+                    <button @onclick="() => AddPart(d)">+ Додати частину</button>
+                    <span class="@(d.Remaining < 0 ? "bad" : "mut")">
+                        Поставлено @Num(d.Delivered) з @Num(d.TotalQty) кг,
+                        @(d.Remaining < 0 ? "перевищення" : "залишок") @Num(Math.Abs(d.Remaining)) кг
+                    </span>
+                    <button class="x" @onclick="() => RemoveDelivery(d)">Видалити поставку</button>
+                </div>
+            </section>
+        }
+        <div class="bar">
+            <button class="p" @onclick="AddDelivery">+ Додати поставку</button>
+            <button class="p" @onclick="OpenPdf">Створити PDF / Word</button>
+            <button @onclick="ClearAll">Очистити все</button>
+        </div>
+    </div>
+
+    <section class="results">
+        <h2>Пеня за Товар, поставлений з порушенням строків</h2>
+        <div class="wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Місце поставки</th><th>Дата поставки відповідно заявки</th>
+                    <th>Дата поставки Товару (фактично)</th><th>Кількість Товару (кг)</th>
+                    <th>Вартість поставленого Товару (грн)</th><th>Кількість днів прострочення</th>
+                    <th>Сума пені (грн)</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var r in rows)
+                {
+                    <tr>
+                        <td>@r.Place</td><td>@Date(r.Due)</td><td>@Date(r.Actual)</td>
+                        <td>@Num(r.Qty)</td><td>@Money(r.Value)</td><td>@r.Days</td><td>@Money(r.Penalty)</td>
+                    </tr>
+                }
+                @if (rows.Count == 0)
+                {
+                    <tr><td colspan="7" class="empty">Заповніть дані поставок вище.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <p class="total">Загальна сума пені: @Money(rows.Sum(r => r.Penalty)) грн</p>
+
+        <h2>Штраф за поставлений Товар з порушенням строку понад @data.Settings.FineThresholdDays днів</h2>
+        <div class="wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Місце поставки</th><th>Дата поставки відповідно заявки</th>
+                    <th>Дата поставки Товару (фактично)</th><th>Кількість Товару (кг)</th>
+                    <th>Вартість поставленого Товару (грн)</th><th>Кількість днів прострочення</th>
+                    <th>Сума штрафу (грн)</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var r in rows.Where(x => x.OverThreshold))
+                {
+                    <tr>
+                        <td>@r.Place</td><td>@Date(r.Due)</td><td>@Date(r.Actual)</td>
+                        <td>@Num(r.Qty)</td><td>@Money(r.Value)</td><td>@r.Days</td><td>@Money(r.Fine)</td>
+                    </tr>
+                }
+                @if (!rows.Any(x => x.OverThreshold))
+                {
+                    <tr><td colspan="7" class="empty">Немає поставок із простроченням понад @data.Settings.FineThresholdDays днів.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <p class="total">Загальна сума штрафу: @Money(rows.Sum(r => r.Fine)) грн</p>
+    </section>
+}
+</main>
+
+@code {
+    private AppData? data;
+    private List<ResultRow> rows = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        data = await Store.LoadAsync();
+        Recalc();
+    }
+
+    private void Recalc()
+        => rows = data!.Deliveries.SelectMany(d => Calculator.Build(d, data.Settings)).ToList();
+
+    private async Task Changed()
+    {
+        Recalc();
+        await Store.SaveAsync(data!);
+    }
+
+    private Task AddDelivery()
+    {
+        var d = new Delivery();
+        d.Parts.Add(new Part());
+        data!.Deliveries.Add(d);
+        return Changed();
+    }
+
+    private Task RemoveDelivery(Delivery d)
+    {
+        data!.Deliveries.Remove(d);
+        if (data.Deliveries.Count == 0) data.Deliveries.AddRange(AppData.CreateDefault().Deliveries);
+        return Changed();
+    }
+
+    private Task AddPart(Delivery d) { d.Parts.Add(new Part()); return Changed(); }
+    private Task RemovePart(Delivery d, Part p) { d.Parts.Remove(p); return Changed(); }
+
+    private async Task ClearAll()
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Очистити всі поставки?")) return;
+        data!.Deliveries = AppData.CreateDefault().Deliveries;
+        await Changed();
+    }
+
+    // Відкриває редактор документа перед збереженням у PDF.
+    private void OpenPdf() => Nav.NavigateTo("pdf");
+
+    private static string Money(decimal v)
+        => v.ToString("#,##0.00", CultureInfo.InvariantCulture).Replace(",", "\u00A0").Replace('.', ',');
+
+    private static string Num(decimal v)
+        => v.ToString("0.###", CultureInfo.InvariantCulture).Replace('.', ',');
+
+    private static string Date(DateOnly d) => d.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+}

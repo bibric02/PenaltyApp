@@ -1,0 +1,90 @@
+:root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--tx:#1b1f24;--mut:#667085;--bd:#d8dce3;--ac:#1d5fd1;--acx:#fff;--calc:#eef3fc;--dg:#c0392b}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#14161a;--card:#1d2026;--tx:#eceff4;--mut:#9aa3b2;--bd:#343a45;--ac:#5b9bff;--acx:#0b1220;--calc:#1f2a3d;--dg:#ff7b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+main{max-width:1200px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 12px}
+h2{font-size:16px;margin:16px 0 8px}
+h3{font-size:14px;margin:14px 0 6px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+.params,.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.part{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin-bottom:8px;max-width:560px}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:4px}
+input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;min-width:0;width:100%}
+button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;padding:9px 14px;cursor:pointer}
+button.p{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
+button.x{color:var(--dg);padding:8px 10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.mut{color:var(--mut);font-size:13px}
+.bad{color:var(--dg);font-size:13px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:820px;background:var(--card)}
+th,td{border:1px solid var(--bd);padding:6px 8px;text-align:center}
+th{font-size:12px;color:var(--mut)}
+.empty{color:var(--mut)}
+.total{font-weight:700;margin:8px 0 20px}
+#blazor-error-ui{display:none;position:fixed;bottom:0;left:0;right:0;background:#ffe9a8;color:#000;padding:10px 16px}
+#blazor-error-ui[style*="block"]{display:block}
+
+@media print{
+  .noprint{display:none !important}
+  body,main{background:#fff !important;color:#000 !important;padding:0 !important}
+  table{min-width:0;font-size:12px}
+  th,td,.total,h2{color:#000 !important;background:#fff !important;border-color:#777 !important}
+  .wrap{overflow:visible}
+  tr{break-inside:avoid}
+}
+
+/* ===== Редактор перед PDF ===== */
+.toolbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--bd)}
+.toolbar button,.toolbar .btn,.toolbar select{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;padding:7px 11px;cursor:pointer}
+.toolbar .btn{display:inline-block}
+.toolbar button.p{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
+.sep{width:1px;height:24px;background:var(--bd);margin:0 4px}
+.hint{max-width:1100px;margin:10px auto 0;padding:0 16px;color:var(--mut);font-size:13px}
+.paper{background:#fff;color:#000;max-width:1100px;margin:12px auto;padding:24px;box-shadow:0 1px 8px rgba(0,0,0,.25);min-height:60vh;outline:none;overflow-x:auto;font:14px/1.45 Arial,sans-serif}
+.paper h2{font-size:20px;margin:0 0 10px;color:#000}
+.paper h3{font-size:16px;margin:14px 0 6px;color:#000}
+.paper p{margin:6px 0;min-height:1.4em}
+.paper p[data-ph]:empty::before{content:attr(data-ph);color:#9aa0a6}
+.paper table{min-width:0;width:100%;border-collapse:collapse}
+.paper th,.paper td{border:1px solid #777;padding:5px 6px;color:#000;background:#fff;text-align:center}
+.paper img{max-width:100%;height:auto}
+.paper img.sel{outline:3px solid #1d5fd1}
+@media print{
+  .toolbar,.hint{display:none !important}
+  .paper{box-shadow:none;margin:0;padding:0;max-width:none;min-height:0;overflow:visible}
+  .paper p[data-ph]:empty{display:none}
+  .paper img.sel{outline:none}
+  .paper tr{break-inside:avoid}
+}
+
+/* Розмір паперу та поля (змінні задає editor.js) */
+.fld{display:flex;flex-direction:row;align-items:center;gap:4px;font-size:13px;color:var(--tx)}
+.fld input{width:64px;padding:6px}
+.paper{width:var(--pw,210mm);max-width:100%;box-sizing:border-box;padding:var(--pm,10mm);margin:12px auto}
+@media print{
+  .paper{width:auto;max-width:none;padding:var(--pm,10mm);margin:0}
+  .native .paper{padding:0}
+}
+
+.part{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)) auto;max-width:960px}
+
+/* ===== Телефон ===== */
+@media (max-width:700px){
+  main{padding:12px}
+  h1{font-size:18px}
+  .card{padding:12px;border-radius:10px}
+  /* 16px — щоб iOS не збільшував сторінку при фокусі на полі */
+  input,select{font-size:16px}
+  .toolbar select,.toolbar input{font-size:16px}
+  button{padding:10px 14px}
+  .bar>button{flex:1 1 auto}
+  /* Панель редактора — один рядок із горизонтальною прокруткою, не займає пів екрана */
+  .toolbar{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:8px}
+  .toolbar::-webkit-scrollbar{display:none}
+  .toolbar>*{flex:0 0 auto;white-space:nowrap}
+  .hint{padding:0 12px;font-size:12px}
+  .paper{margin:10px 0;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+}

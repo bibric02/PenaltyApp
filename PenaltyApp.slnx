@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="PenaltyApp.Desktop/PenaltyApp.Desktop.csproj" />
+  <Project Path="PenaltyApp.Web/PenaltyApp.Web.csproj" />
+</Solution>
