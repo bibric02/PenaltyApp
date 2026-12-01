@@ -14,18 +14,20 @@ public static class Calculator
     public static List<ResultRow> Build(Delivery d, Settings s)
     {
         var rows = new List<ResultRow>();
-        if (d.DueDate is null || d.TotalQty <= 0) return rows;
-
-        foreach (var p in d.Parts.Where(p => p.Date is not null && p.Qty > 0).OrderBy(p => p.Date))
+        foreach (var st in d.Stages.Where(st => st.DueDate is not null && st.Qty > 0).OrderBy(st => st.DueDate))
         {
-            // Вартість частини пропорційна її кількості.
-            var value = d.TotalValue * p.Qty / d.TotalQty;
-            var days = OverdueDays(d.DueDate.Value, p.Date!.Value);
-            var penalty = Round(value * days * s.PenaltyPercent / 100m);
-            var over = days > s.FineThresholdDays;
-            var fine = over ? Round(value * s.FinePercent / 100m) : 0m;
+            foreach (var p in st.Parts.Where(p => p.Date is not null && p.Qty > 0).OrderBy(p => p.Date))
+            {
+                // Вартість частини пропорційна її кількості в межах етапу.
+                var value = st.Value * p.Qty / st.Qty;
+                var days = OverdueDays(st.DueDate!.Value, p.Date!.Value);
+                var penalty = Round(value * days * s.PenaltyPercent / 100m);
+                var over = days > s.FineThresholdDays;
+                var fine = over ? Round(value * s.FinePercent / 100m) : 0m;
 
-            rows.Add(new ResultRow(d.Place, d.DueDate.Value, p.Date.Value, p.Qty, Round(value), days, penalty, fine, over, p.Invoice, p.InvoiceDate));
+                rows.Add(new ResultRow(d.Place, st.DueDate.Value, p.Date.Value, p.Qty, Round(value), days,
+                    penalty, fine, over, p.Invoice, p.InvoiceDate, d.Unit));
+            }
         }
         return rows;
     }

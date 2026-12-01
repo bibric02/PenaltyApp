@@ -21,9 +21,9 @@ else
             <h2>Параметри</h2>
             <div class="params">
                 <label>Пеня, % за день
-                    <input type="number" step="any" min="0" @bind="data.Settings.PenaltyPercent" @bind:after="Changed" /></label>
+                    <NumInput @bind-Value="data.Settings.PenaltyPercent" @bind-Value:after="Changed" /></label>
                 <label>Штраф, % від вартості
-                    <input type="number" step="any" min="0" @bind="data.Settings.FinePercent" @bind:after="Changed" /></label>
+                    <NumInput @bind-Value="data.Settings.FinePercent" @bind-Value:after="Changed" /></label>
                 <label>Штраф при прострочці, днів понад
                     <input type="number" step="1" min="0" @bind="data.Settings.FineThresholdDays" @bind:after="Changed" /></label>
             </div>
@@ -36,35 +36,71 @@ else
                 <div class="grid">
                     <label>Місце поставки (№ військової частини)
                         <input @bind="d.Place" @bind:after="Changed" /></label>
-                    <label>Дата за заявкою
-                        <input type="date" @bind="d.DueDate" @bind:after="Changed" /></label>
-                    <label>Загальна кількість, кг
-                        <input type="number" step="any" min="0" @bind="d.TotalQty" @bind:after="Changed" /></label>
-                    <label>Загальна вартість, грн
-                        <input type="number" step="any" min="0" @bind="d.TotalValue" @bind:after="Changed" /></label>
+                    <label>Одиниця виміру
+                        <select @bind="d.Unit" @bind:after="Changed">
+                            @foreach (var u in Units.All)
+                            {
+                                <option value="@u">@u</option>
+                            }
+                            @if (!Units.All.Contains(d.Unit))
+                            {
+                                <option value="@d.Unit">@d.Unit</option>
+                            }
+                        </select></label>
                 </div>
 
-                <h3>Фактичні поставки (частини)</h3>
-                @foreach (var p in d.Parts)
+                @for (var i = 0; i < d.Stages.Count; i++)
                 {
-                    <div class="part" @key="p.Id">
-                        <label>Дата поставки
-                            <input type="date" @bind="p.Date" @bind:after="Changed" /></label>
-                        <label>Кількість, кг
-                            <input type="number" step="any" min="0" @bind="p.Qty" @bind:after="Changed" /></label>
-                        <label>№ накладної
-                            <input @bind="p.Invoice" @bind:after="Changed" /></label>
-                        <label>Дата накладної
-                            <input type="date" @bind="p.InvoiceDate" @bind:after="Changed" /></label>
-                        <button class="x" title="Видалити частину" @onclick="() => RemovePart(d, p)">✕</button>
+                    var st = d.Stages[i];
+                    var n = i + 1;
+                    <div class="stage" @key="st.Id">
+                        <div class="stage-head">
+                            <h3>@(d.Stages.Count > 1 ? $"Етап {n} за заявкою" : "За заявкою")</h3>
+                            @if (d.Stages.Count > 1)
+                            {
+                                <button class="x" title="Видалити етап" @onclick="() => RemoveStage(d, st)">Видалити етап</button>
+                            }
+                        </div>
+                        <div class="grid">
+                            <label>Дата поставки за заявкою
+                                <input type="date" @bind="st.DueDate" @bind:after="Changed" /></label>
+                            <label>Кількість, @d.Unit
+                                <NumInput @bind-Value="st.Qty" @bind-Value:after="Changed" /></label>
+                            <label>Вартість, грн
+                                <NumInput @bind-Value="st.Value" @bind-Value:after="Changed" /></label>
+                        </div>
+
+                        <h3>Фактичні поставки (накладні)</h3>
+                        @foreach (var p in st.Parts)
+                        {
+                            <div class="part" @key="p.Id">
+                                <label>Дата поставки
+                                    <input type="date" @bind="p.Date" @bind:after="Changed" /></label>
+                                <label>Кількість, @d.Unit
+                                    <NumInput @bind-Value="p.Qty" @bind-Value:after="Changed" /></label>
+                                <label>№ накладної
+                                    <input @bind="p.Invoice" @bind:after="Changed" /></label>
+                                <label>Дата накладної
+                                    <input type="date" @bind="p.InvoiceDate" @bind:after="Changed" /></label>
+                                <button class="x" title="Видалити накладну" @onclick="() => RemovePart(st, p)">✕</button>
+                            </div>
+                        }
+                        <div class="bar">
+                            <button @onclick="() => AddPart(st)">+ Додати накладну</button>
+                            <span class="@(st.Remaining < 0 ? "bad" : "mut")">
+                                Поставлено @Fmt.Qty(st.Delivered) з @Fmt.Qty(st.Qty) @d.Unit,
+                                @(st.Remaining < 0 ? "перевищення" : "залишок") @Fmt.Qty(Math.Abs(st.Remaining)) @d.Unit
+                            </span>
+                        </div>
                     </div>
                 }
+
                 <div class="bar">
-                    <button @onclick="() => AddPart(d)">+ Додати частину</button>
-                    <span class="@(d.Remaining < 0 ? "bad" : "mut")">
-                        Поставлено @Num(d.Delivered) з @Num(d.TotalQty) кг,
-                        @(d.Remaining < 0 ? "перевищення" : "залишок") @Num(Math.Abs(d.Remaining)) кг
-                    </span>
+                    <button @onclick="() => AddStage(d)">+ Додати етап поставки</button>
+                    @if (d.Stages.Count > 1)
+                    {
+                        <span class="mut">Разом за договором: @Fmt.Qty(d.TotalQty) @d.Unit на @Fmt.Money(d.TotalValue) грн</span>
+                    }
                     <button class="x" @onclick="() => RemoveDelivery(d)">Видалити поставку</button>
                 </div>
             </section>
@@ -83,7 +119,7 @@ else
                 <thead>
                 <tr>
                     <th>Місце поставки</th><th>Дата поставки відповідно заявки</th>
-                    <th>Дата поставки Товару (фактично)</th><th>Кількість Товару (кг)</th>
+                    <th>Дата поставки Товару (фактично)</th><th>Кількість Товару@(UnitHeader)</th>
                     <th>Вартість поставленого Товару (грн)</th><th>Кількість днів прострочення</th>
                     <th>Сума пені (грн)</th>
                 </tr>
@@ -93,7 +129,7 @@ else
                 {
                     <tr>
                         <td>@r.Place</td><td>@Date(r.Due)</td><td>@Date(r.Actual)</td>
-                        <td>@Num(r.Qty)</td><td>@Money(r.Value)</td><td>@r.Days</td><td>@Money(r.Penalty)</td>
+                        <td>@QtyCell(r)</td><td>@Money(r.Value)</td><td>@r.Days</td><td>@Money(r.Penalty)</td>
                     </tr>
                 }
                 @if (rows.Count == 0)
@@ -111,7 +147,7 @@ else
                 <thead>
                 <tr>
                     <th>Місце поставки</th><th>Дата поставки відповідно заявки</th>
-                    <th>Дата поставки Товару (фактично)</th><th>Кількість Товару (кг)</th>
+                    <th>Дата поставки Товару (фактично)</th><th>Кількість Товару@(UnitHeader)</th>
                     <th>Вартість поставленого Товару (грн)</th><th>Кількість днів прострочення</th>
                     <th>Сума штрафу (грн)</th>
                 </tr>
@@ -121,7 +157,7 @@ else
                 {
                     <tr>
                         <td>@r.Place</td><td>@Date(r.Due)</td><td>@Date(r.Actual)</td>
-                        <td>@Num(r.Qty)</td><td>@Money(r.Value)</td><td>@r.Days</td><td>@Money(r.Fine)</td>
+                        <td>@QtyCell(r)</td><td>@Money(r.Value)</td><td>@r.Days</td><td>@Money(r.Fine)</td>
                     </tr>
                 }
                 @if (!rows.Any(x => x.OverThreshold))
@@ -157,9 +193,7 @@ else
 
     private Task AddDelivery()
     {
-        var d = new Delivery();
-        d.Parts.Add(new Part());
-        data!.Deliveries.Add(d);
+        data!.Deliveries.Add(Delivery.CreateDefault());
         return Changed();
     }
 
@@ -170,8 +204,18 @@ else
         return Changed();
     }
 
-    private Task AddPart(Delivery d) { d.Parts.Add(new Part()); return Changed(); }
-    private Task RemovePart(Delivery d, Part p) { d.Parts.Remove(p); return Changed(); }
+    private Task AddStage(Delivery d) { d.Stages.Add(Stage.CreateDefault()); return Changed(); }
+
+    private async Task RemoveStage(Delivery d, Stage st)
+    {
+        if (st.Parts.Any(p => p.Date is not null || p.Qty > 0 || p.Invoice != "") &&
+            !await JS.InvokeAsync<bool>("confirm", "Видалити етап разом із його накладними?")) return;
+        d.Stages.Remove(st);
+        await Changed();
+    }
+
+    private Task AddPart(Stage st) { st.Parts.Add(new Part()); return Changed(); }
+    private Task RemovePart(Stage st, Part p) { st.Parts.Remove(p); return Changed(); }
 
     private async Task ClearAll()
     {
@@ -183,11 +227,14 @@ else
     // Відкриває редактор документа перед збереженням у PDF.
     private void OpenPdf() => Nav.NavigateTo("pdf");
 
-    private static string Money(decimal v)
-        => v.ToString("#,##0.00", CultureInfo.InvariantCulture).Replace(",", "\u00A0").Replace('.', ',');
+    // Якщо всі поставки в одних одиницях — пишемо їх у заголовку, інакше — у кожній клітинці.
+    private string? CommonUnit => rows.Select(r => r.Unit).Distinct().Count() == 1 ? rows[0].Unit
+        : rows.Count == 0 ? data!.Deliveries.FirstOrDefault()?.Unit : null;
 
-    private static string Num(decimal v)
-        => v.ToString("0.###", CultureInfo.InvariantCulture).Replace('.', ',');
+    private string UnitHeader => CommonUnit is { } u ? $" ({u})" : "";
 
-    private static string Date(DateOnly d) => d.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+    private string QtyCell(ResultRow r) => CommonUnit is null ? $"{Fmt.Qty(r.Qty)} {r.Unit}" : Fmt.Qty(r.Qty);
+
+    private static string Money(decimal v) => Fmt.Money(v);
+    private static string Date(DateOnly d) => Fmt.Date(d);
 }

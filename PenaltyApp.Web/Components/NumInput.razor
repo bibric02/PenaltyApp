@@ -1,0 +1,33 @@
+@using System.Globalization
+
+@* Поле для числа: групи цифр розділяються пробілами (1 234 567,5), нуль не показується —
+   у порожньому полі одразу можна набирати. Форматування під час набору робить numInput у wwwroot/num.js. *@
+<input type="text" inputmode="decimal" autocomplete="off" class="num"
+       value="@Display" @onchange="OnChange"
+       oninput="numInput.input(this)" onfocus="numInput.focus(this)" @attributes="Attrs" />
+
+@code {
+    [Parameter] public decimal Value { get; set; }
+    [Parameter] public EventCallback<decimal> ValueChanged { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Attrs { get; set; }
+
+    private string Display => Format(Value);
+
+    private async Task OnChange(ChangeEventArgs e)
+    {
+        var v = Parse(e.Value?.ToString());
+        if (v == Value) return;
+        Value = v;
+        await ValueChanged.InvokeAsync(v);
+    }
+
+    public static string Format(decimal v)
+        => v == 0 ? "" : v.ToString("#,##0.##########", CultureInfo.InvariantCulture).Replace(",", " ").Replace('.', ',');
+
+    public static decimal Parse(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return 0;
+        var clean = new string(s.Where(c => char.IsDigit(c) || c is ',' or '.' or '-').ToArray()).Replace(',', '.');
+        return decimal.TryParse(clean, NumberStyles.Number, CultureInfo.InvariantCulture, out var v) ? v : 0;
+    }
+}

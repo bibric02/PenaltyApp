@@ -47,14 +47,18 @@ sb.Append("<p><b>Загальна сума штрафних санкцій: ").A
     private static void Narrative(StringBuilder sb, AppData data, List<ResultRow> rows)
     {
         const string P = "<p style=\"text-align:justify;text-indent:1.25cm\">";
-        var plan = data.Deliveries.Where(d => d.DueDate is not null && d.TotalQty > 0).ToList();
+        var plan = data.Deliveries
+            .Select(d => (d, stages: d.Stages.Where(st => st.DueDate is not null && st.Qty > 0).OrderBy(st => st.DueDate).ToList()))
+            .Where(x => x.stages.Count > 0).ToList();
         if (plan.Count > 0)
         {
             sb.Append(P).Append("У Заявці на поставку Товару за Договором було визначено, що ");
-            sb.Append(string.Join("; ", plan.Select(d =>
-                "до військової частини " + WebUtility.HtmlEncode(d.Place) +
-                " Товар поставляється у кількості " + Fmt.Qty(d.TotalQty) +
-                " кг – до " + Fmt.Date(d.DueDate!.Value))));
+            sb.Append(string.Join("; ", plan.Select(x =>
+                "до військової частини " + WebUtility.HtmlEncode(x.d.Place) +
+                " Товар поставляється " + (x.stages.Count > 1 ? "частинами: " : "") +
+                string.Join(", ", x.stages.Select(st =>
+                    "у кількості " + Fmt.Qty(st.Qty) + " " + WebUtility.HtmlEncode(x.d.Unit) +
+                    " – до " + Fmt.Date(st.DueDate!.Value))))));
             sb.Append(".</p>");
         }
 
@@ -66,22 +70,25 @@ sb.Append("<p><b>Загальна сума штрафних санкцій: ").A
               .Append(" від ").Append(invDate)
               .Append(" Постачальником ").Append(r.Days > 0 ? "лише " : "").Append(Fmt.Date(r.Actual))
               .Append(" здійснено поставку Товару у кількості ").Append(Fmt.Qty(r.Qty))
-              .Append(" кг на суму ").Append(Fmt.Money(r.Value))
+              .Append(" ").Append(WebUtility.HtmlEncode(r.Unit)).Append(" на суму ").Append(Fmt.Money(r.Value))
               .Append(" грн до військової частини ").Append(WebUtility.HtmlEncode(r.Place)).Append(".</p>");
         }
     }
 
     private static void Table(StringBuilder sb, List<ResultRow> rows, string lastHeader, Func<ResultRow, decimal> last)
     {
+        var units = rows.Select(r => r.Unit).Distinct().ToList();
+        var common = units.Count == 1 ? units[0] : null;
         sb.Append("<table><thead><tr><th>Місце поставки</th><th>Дата поставки відповідно заявки</th>")
-          .Append("<th>Дата поставки Товару (фактично)</th><th>Кількість Товару (кг)</th>")
+          .Append("<th>Дата поставки Товару (фактично)</th><th>Кількість Товару")
+          .Append(common is null ? "" : " (" + WebUtility.HtmlEncode(common) + ")").Append("</th>")
           .Append("<th>Вартість поставленого Товару (грн)</th><th>Кількість днів прострочення</th><th>")
           .Append(lastHeader).Append("</th></tr></thead><tbody>");
         foreach (var r in rows)
         {
             sb.Append("<tr><td>").Append(WebUtility.HtmlEncode(r.Place)).Append("</td><td>")
               .Append(Fmt.Date(r.Due)).Append("</td><td>").Append(Fmt.Date(r.Actual)).Append("</td><td>")
-              .Append(Fmt.Num(r.Qty)).Append("</td><td>").Append(Fmt.Money(r.Value)).Append("</td><td>")
+              .Append(Fmt.Qty(r.Qty)).Append(common is null ? " " + WebUtility.HtmlEncode(r.Unit) : "").Append("</td><td>").Append(Fmt.Money(r.Value)).Append("</td><td>")
               .Append(r.Days).Append("</td><td>").Append(Fmt.Money(last(r))).Append("</td></tr>");
         }
         if (rows.Count == 0) sb.Append("<tr><td colspan=\"7\">—</td></tr>");

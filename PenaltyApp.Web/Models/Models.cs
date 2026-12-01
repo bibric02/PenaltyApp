@@ -12,7 +12,7 @@ public class Settings
     public int FineThresholdDays { get; set; } = 30;
 }
 
-/// <summary>Одна фактична частина поставки.</summary>
+/// <summary>Одна фактична поставка, закрита накладною.</summary>
 public class Part
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -22,18 +22,33 @@ public class Part
     public DateOnly? InvoiceDate { get; set; }
 }
 
-/// <summary>Поставка за заявкою: загальна кількість/вартість і фактичні частини.</summary>
+/// <summary>Етап (частина) поставки за договором: своя дата, кількість і вартість; закривається накладними.</summary>
+public class Stage
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public DateOnly? DueDate { get; set; }
+    public decimal Qty { get; set; }
+    public decimal Value { get; set; }
+    public List<Part> Parts { get; set; } = new();
+
+    public decimal Delivered => Parts.Sum(p => p.Qty);
+    public decimal Remaining => Qty - Delivered;
+
+    public static Stage CreateDefault() => new() { Parts = { new Part() } };
+}
+
+/// <summary>Поставка за договором до одного місця: один або кілька етапів.</summary>
 public class Delivery
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Place { get; set; } = "";
-    public DateOnly? DueDate { get; set; }
-    public decimal TotalQty { get; set; }
-    public decimal TotalValue { get; set; }
-    public List<Part> Parts { get; set; } = new();
+    public string Unit { get; set; } = "кг";
+    public List<Stage> Stages { get; set; } = new();
 
-    public decimal Delivered => Parts.Sum(p => p.Qty);
-    public decimal Remaining => TotalQty - Delivered;
+    public decimal TotalQty => Stages.Sum(s => s.Qty);
+    public decimal TotalValue => Stages.Sum(s => s.Value);
+
+    public static Delivery CreateDefault() => new() { Stages = { Stage.CreateDefault() } };
 }
 
 public class AppData
@@ -41,15 +56,16 @@ public class AppData
     public Settings Settings { get; set; } = new();
     public List<Delivery> Deliveries { get; set; } = new();
 
-    public static AppData CreateDefault()
-    {
-        var d = new Delivery();
-        d.Parts.Add(new Part());
-        return new AppData { Deliveries = { d } };
-    }
+    public static AppData CreateDefault() => new() { Deliveries = { Delivery.CreateDefault() } };
 }
 
-/// <summary>Один розрахований рядок (одна частина поставки).</summary>
+public static class Units
+{
+    public static readonly string[] All =
+        ["кг", "т", "г", "л", "м³", "шт", "уп.", "компл.", "м", "м²", "пог. м"];
+}
+
+/// <summary>Один розрахований рядок (одна накладна).</summary>
 public record ResultRow(
     string Place,
     DateOnly Due,
@@ -61,4 +77,5 @@ public record ResultRow(
     decimal Fine,
     bool OverThreshold,
     string Invoice = "",
-    DateOnly? InvoiceDate = null);
+    DateOnly? InvoiceDate = null,
+    string Unit = "кг");
