@@ -1,5 +1,5 @@
 // Простий офлайн-кеш: спочатку мережа, якщо її немає — кеш.
-const CACHE = 'penalty-app-v2';
+const CACHE = 'penalty-app-v3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', event => {

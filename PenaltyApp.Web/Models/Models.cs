@@ -12,7 +12,7 @@ public class Settings
     public int FineThresholdDays { get; set; } = 30;
 }
 
-/// <summary>Одна фактична поставка, закрита накладною.</summary>
+/// <summary>Накладна: фактична поставка певної кількості в певну дату.</summary>
 public class Part
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -22,33 +22,71 @@ public class Part
     public DateOnly? InvoiceDate { get; set; }
 }
 
-/// <summary>Етап (частина) поставки за договором: своя дата, кількість і вартість; закривається накладними.</summary>
+/// <summary>Етап поставки за заявкою: до якої дати, скільки і за якою ціною.</summary>
 public class Stage
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public DateOnly? DueDate { get; set; }
     public decimal Qty { get; set; }
+
+    /// <summary>Ціна за одиницю (за 1 кг, 1 т…).</summary>
+    public decimal Price { get; set; }
+
+    /// <summary>Вартість етапу: рахується як Qty × Price, але її можна виправити вручну.</summary>
     public decimal Value { get; set; }
-    public List<Part> Parts { get; set; } = new();
 
-    public decimal Delivered => Parts.Sum(p => p.Qty);
-    public decimal Remaining => Qty - Delivered;
+    /// <summary>Вартість виправлена вручну — не перераховувати її при зміні кількості.</summary>
+    public bool ValueEdited { get; set; }
 
-    public static Stage CreateDefault() => new() { Parts = { new Part() } };
+    /// <summary>Вартість за калькулятором: кількість × ціна.</summary>
+    public decimal CalcValue => Round2(Qty * Price);
+
+    public void SetQty(decimal v)
+    {
+        Qty = v;
+        if (!ValueEdited && Price > 0) Value = CalcValue;
+    }
+
+    public void SetPrice(decimal v)
+    {
+        Price = v;
+        ValueEdited = false;
+        Value = CalcValue;
+    }
+
+    public void SetValue(decimal v)
+    {
+        Value = v;
+        ValueEdited = Price > 0 && v != CalcValue;
+    }
+
+    public void ResetValue()
+    {
+        ValueEdited = false;
+        Value = CalcValue;
+    }
+
+    private static decimal Round2(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero);
 }
 
-/// <summary>Поставка за договором до одного місця: один або кілька етапів.</summary>
+/// <summary>
+/// Поставка за договором до одного місця. Етапи (що і коли мали поставити) і накладні
+/// (що фактично поставили) вводяться окремо; накладні зараховуються в етапи по черзі.
+/// </summary>
 public class Delivery
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Place { get; set; } = "";
     public string Unit { get; set; } = "кг";
     public List<Stage> Stages { get; set; } = new();
+    public List<Part> Invoices { get; set; } = new();
 
     public decimal TotalQty => Stages.Sum(s => s.Qty);
     public decimal TotalValue => Stages.Sum(s => s.Value);
+    public decimal Delivered => Invoices.Sum(p => p.Qty);
+    public decimal Remaining => TotalQty - Delivered;
 
-    public static Delivery CreateDefault() => new() { Stages = { Stage.CreateDefault() } };
+    public static Delivery CreateDefault() => new() { Stages = { new Stage() }, Invoices = { new Part() } };
 }
 
 public class AppData
@@ -65,7 +103,7 @@ public static class Units
         ["кг", "т", "г", "л", "м³", "шт", "уп.", "компл.", "м", "м²", "пог. м"];
 }
 
-/// <summary>Один розрахований рядок (одна накладна).</summary>
+/// <summary>Один розрахований рядок: накладна (або її частина, що припала на один етап).</summary>
 public record ResultRow(
     string Place,
     DateOnly Due,
@@ -78,4 +116,5 @@ public record ResultRow(
     bool OverThreshold,
     string Invoice = "",
     DateOnly? InvoiceDate = null,
-    string Unit = "кг");
+    string Unit = "кг",
+    Guid InvoiceId = default);

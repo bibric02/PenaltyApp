@@ -49,58 +49,71 @@ else
                         </select></label>
                 </div>
 
+                <h3>Етапи поставки за заявкою</h3>
                 @for (var i = 0; i < d.Stages.Count; i++)
                 {
                     var st = d.Stages[i];
                     var n = i + 1;
-                    <div class="stage" @key="st.Id">
-                        <div class="stage-head">
-                            <h3>@(d.Stages.Count > 1 ? $"Етап {n} за заявкою" : "За заявкою")</h3>
-                            @if (d.Stages.Count > 1)
+                    <div class="row stage-row" @key="st.Id">
+                        <span class="num-badge">@n</span>
+                        <label>Дата поставки за заявкою
+                            <input type="date" @bind="st.DueDate" @bind:after="Changed" />
+                            <span class="calc">&nbsp;</span></label>
+                        <label>Кількість, @d.Unit
+                            <NumInput Value="st.Qty" ValueChanged="v => Set(() => st.SetQty(v))" />
+                            <span class="calc">&nbsp;</span></label>
+                        <label>Ціна за 1 @d.Unit, грн
+                            
+                            <NumInput Value="st.Price" ValueChanged="v => Set(() => st.SetPrice(v))" />
+                            <span class="calc">&nbsp;</span></label>
+                        <label>Вартість, грн
+                            <NumInput Value="st.Value" ValueChanged="v => Set(() => st.SetValue(v))" />
+                            @if (st.ValueEdited)
                             {
-                                <button class="x" title="Видалити етап" @onclick="() => RemoveStage(d, st)">Видалити етап</button>
+                                <span class="calc edited">змінено вручну · за ціною @Fmt.Money(st.CalcValue)
+                                    <button type="button" class="link" title="Повернути розрахункову вартість" @onclick="() => Set(st.ResetValue)">↺ повернути</button></span>
                             }
-                        </div>
-                        <div class="grid">
-                            <label>Дата поставки за заявкою
-                                <input type="date" @bind="st.DueDate" @bind:after="Changed" /></label>
-                            <label>Кількість, @d.Unit
-                                <NumInput @bind-Value="st.Qty" @bind-Value:after="Changed" /></label>
-                            <label>Вартість, грн
-                                <NumInput @bind-Value="st.Value" @bind-Value:after="Changed" /></label>
-                        </div>
-
-                        <h3>Фактичні поставки (накладні)</h3>
-                        @foreach (var p in st.Parts)
-                        {
-                            <div class="part" @key="p.Id">
-                                <label>Дата поставки
-                                    <input type="date" @bind="p.Date" @bind:after="Changed" /></label>
-                                <label>Кількість, @d.Unit
-                                    <NumInput @bind-Value="p.Qty" @bind-Value:after="Changed" /></label>
-                                <label>№ накладної
-                                    <input @bind="p.Invoice" @bind:after="Changed" /></label>
-                                <label>Дата накладної
-                                    <input type="date" @bind="p.InvoiceDate" @bind:after="Changed" /></label>
-                                <button class="x" title="Видалити накладну" @onclick="() => RemovePart(st, p)">✕</button>
-                            </div>
-                        }
-                        <div class="bar">
-                            <button @onclick="() => AddPart(st)">+ Додати накладну</button>
-                            <span class="@(st.Remaining < 0 ? "bad" : "mut")">
-                                Поставлено @Fmt.Qty(st.Delivered) з @Fmt.Qty(st.Qty) @d.Unit,
-                                @(st.Remaining < 0 ? "перевищення" : "залишок") @Fmt.Qty(Math.Abs(st.Remaining)) @d.Unit
-                            </span>
-                        </div>
+                            else if (st.Qty > 0 && st.Price > 0)
+                            {
+                                <span class="calc">= @Fmt.Qty(st.Qty) × @Fmt.Qty(st.Price)</span>
+                            }
+                            else
+                            {
+                                <span class="calc">&nbsp;</span>
+                            }
+                        </label>
+                        <button class="x" title="Видалити етап" disabled="@(d.Stages.Count == 1)" @onclick="() => RemoveStage(d, st)">✕</button>
                     </div>
                 }
-
                 <div class="bar">
-                    <button @onclick="() => AddStage(d)">+ Додати етап поставки</button>
-                    @if (d.Stages.Count > 1)
-                    {
-                        <span class="mut">Разом за договором: @Fmt.Qty(d.TotalQty) @d.Unit на @Fmt.Money(d.TotalValue) грн</span>
-                    }
+                    <button @onclick="() => AddStage(d)">+ Додати етап</button>
+                    <span class="mut">За заявкою: @Fmt.Qty(d.TotalQty) @d.Unit на @Fmt.Money(d.TotalValue) грн</span>
+                </div>
+
+                <h3>Накладні (фактичні поставки)</h3>
+                @foreach (var p in d.Invoices)
+                {
+                    <div class="row inv-row" @key="p.Id">
+                        <label>Дата поставки
+                            <input type="date" @bind="p.Date" @bind:after="Changed" /></label>
+                        <label>Кількість, @d.Unit
+                            <NumInput @bind-Value="p.Qty" @bind-Value:after="Changed" /></label>
+                        <label>№ накладної
+                            <input @bind="p.Invoice" @bind:after="Changed" /></label>
+                        <label>Дата накладної
+                            <input type="date" @bind="p.InvoiceDate" @bind:after="Changed" /></label>
+                        <button class="x" title="Видалити накладну" @onclick="() => RemoveInvoice(d, p)">✕</button>
+                    </div>
+                }
+                <div class="bar">
+                    <button @onclick="() => AddInvoice(d)">+ Додати накладну</button>
+                    <span class="@(d.Remaining < 0 ? "bad" : "mut")">
+                        Поставлено @Fmt.Qty(d.Delivered) з @Fmt.Qty(d.TotalQty) @d.Unit,
+                        @(d.Remaining < 0 ? "перевищення (не враховується)" : "залишок") @Fmt.Qty(Math.Abs(d.Remaining)) @d.Unit
+                    </span>
+                </div>
+
+                <div class="bar end">
                     <button class="x" @onclick="() => RemoveDelivery(d)">Видалити поставку</button>
                 </div>
             </section>
@@ -204,18 +217,21 @@ else
         return Changed();
     }
 
-    private Task AddStage(Delivery d) { d.Stages.Add(Stage.CreateDefault()); return Changed(); }
+    private Task Set(Action change) { change(); return Changed(); }
+
+    private Task AddStage(Delivery d) { d.Stages.Add(new Stage()); return Changed(); }
 
     private async Task RemoveStage(Delivery d, Stage st)
     {
-        if (st.Parts.Any(p => p.Date is not null || p.Qty > 0 || p.Invoice != "") &&
-            !await JS.InvokeAsync<bool>("confirm", "Видалити етап разом із його накладними?")) return;
+        if (d.Stages.Count == 1) return;
+        if ((st.DueDate is not null || st.Qty > 0 || st.Value > 0) &&
+            !await JS.InvokeAsync<bool>("confirm", "Видалити цей етап?")) return;
         d.Stages.Remove(st);
         await Changed();
     }
 
-    private Task AddPart(Stage st) { st.Parts.Add(new Part()); return Changed(); }
-    private Task RemovePart(Stage st, Part p) { st.Parts.Remove(p); return Changed(); }
+    private Task AddInvoice(Delivery d) { d.Invoices.Add(new Part()); return Changed(); }
+    private Task RemoveInvoice(Delivery d, Part p) { d.Invoices.Remove(p); return Changed(); }
 
     private async Task ClearAll()
     {

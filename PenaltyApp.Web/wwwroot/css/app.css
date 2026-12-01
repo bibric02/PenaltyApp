@@ -9,7 +9,6 @@ h2{font-size:16px;margin:16px 0 8px}
 h3{font-size:14px;margin:14px 0 6px;color:var(--mut)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
 .params,.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.part{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin-bottom:8px;max-width:560px}
 label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:4px}
 input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;min-width:0;width:100%}
 button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;padding:9px 14px;cursor:pointer}
@@ -69,7 +68,6 @@ th{font-size:12px;color:var(--mut)}
   .native .paper{padding:0}
 }
 
-.part{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)) auto;max-width:960px}
 
 /* ===== Телефон ===== */
 @media (max-width:700px){
@@ -89,13 +87,23 @@ th{font-size:12px;color:var(--mut)}
   .paper{margin:10px 0;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 }
 
-/* ===== Етапи поставки ===== */
+/* ===== Етапи та накладні ===== */
 select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;min-width:0;width:100%}
 input.num{text-align:right;font-variant-numeric:tabular-nums}
-.stage{border:1px dashed var(--bd);border-radius:10px;padding:10px 12px;margin:12px 0}
-.stage-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.stage-head h3{margin:0 0 8px;color:var(--tx)}
-@media (max-width:700px){ .stage{padding:8px} }
-.part{grid-template-columns:repeat(4,minmax(0,1fr)) auto;max-width:none}
-.part>button.x{align-self:end}
-@media (max-width:700px){ .part{grid-template-columns:1fr 1fr} .part>button.x{grid-column:1/-1} }
+.row{display:grid;gap:10px;align-items:end;margin-bottom:8px}
+.stage-row{grid-template-columns:auto repeat(4,minmax(0,1fr)) auto}
+.inv-row{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
+.num-badge{align-self:end;min-width:28px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:var(--calc);font-weight:600;font-size:13px}
+button:disabled{opacity:.35;cursor:default}
+.bar.end{justify-content:flex-end;border-top:1px solid var(--bd);padding-top:10px;margin-top:12px}
+@media (max-width:700px){
+  .stage-row,.inv-row{grid-template-columns:1fr 1fr;border:1px dashed var(--bd);border-radius:10px;padding:8px}
+  .num-badge{grid-column:1/-1;justify-self:start;height:26px}
+  .row>button.x{grid-column:1/-1}
+}
+.calc{font-size:11px;color:var(--mut);min-height:16px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calc.edited{color:#b26a00;white-space:normal}
+button.link{border:0;background:none;padding:0 0 0 4px;color:var(--ac);font-size:11px;cursor:pointer}
+.stage-row{align-items:start}
+.stage-row .num-badge{align-self:center}
+.stage-row>button.x{align-self:center}

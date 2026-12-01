@@ -11,22 +11,37 @@ public static class Calculator
     public static int OverdueDays(DateOnly due, DateOnly actual)
         => Math.Max(0, actual.DayNumber - due.DayNumber - 1);
 
+    /// <summary>
+    /// Накладні (за датою) по черзі закривають етапи (за датою за заявкою): спочатку найраніший етап.
+    /// Якщо накладна закриває кінець одного етапу і початок наступного, вона ділиться на два рядки,
+    /// кожен зі своєю датою за заявкою. Кількість понад усі етапи не враховується.
+    /// </summary>
     public static List<ResultRow> Build(Delivery d, Settings s)
     {
         var rows = new List<ResultRow>();
-        foreach (var st in d.Stages.Where(st => st.DueDate is not null && st.Qty > 0).OrderBy(st => st.DueDate))
+        var stages = d.Stages.Where(st => st.DueDate is not null && st.Qty > 0).OrderBy(st => st.DueDate).ToList();
+        var left = stages.Select(st => st.Qty).ToArray();
+        var i = 0;
+
+        foreach (var p in d.Invoices.Where(p => p.Date is not null && p.Qty > 0).OrderBy(p => p.Date))
         {
-            foreach (var p in st.Parts.Where(p => p.Date is not null && p.Qty > 0).OrderBy(p => p.Date))
+            var q = p.Qty;
+            while (q > 0 && i < stages.Count)
             {
-                // Вартість частини пропорційна її кількості в межах етапу.
-                var value = st.Value * p.Qty / st.Qty;
+                var st = stages[i];
+                var take = Math.Min(q, left[i]);
+                var value = st.Value * take / st.Qty;
                 var days = OverdueDays(st.DueDate!.Value, p.Date!.Value);
                 var penalty = Round(value * days * s.PenaltyPercent / 100m);
                 var over = days > s.FineThresholdDays;
                 var fine = over ? Round(value * s.FinePercent / 100m) : 0m;
 
-                rows.Add(new ResultRow(d.Place, st.DueDate.Value, p.Date.Value, p.Qty, Round(value), days,
-                    penalty, fine, over, p.Invoice, p.InvoiceDate, d.Unit));
+                rows.Add(new ResultRow(d.Place, st.DueDate.Value, p.Date.Value, take, Round(value), days,
+                    penalty, fine, over, p.Invoice, p.InvoiceDate, d.Unit, p.Id));
+
+                q -= take;
+                left[i] -= take;
+                if (left[i] <= 0) i++;
             }
         }
         return rows;

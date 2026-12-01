@@ -1,24 +1,44 @@
 @using System.Globalization
 
-@* Поле для числа: групи цифр розділяються пробілами (1 234 567,5), нуль не показується —
-   у порожньому полі одразу можна набирати. Форматування під час набору робить numInput у wwwroot/num.js. *@
+@* Поле для числа: групи цифр розділяються пробілами (1 234 567,5), нуль не показується.
+   Значення передається на КОЖНЕ натискання (подія input), а не по "change":
+   Safari на iPhone не надсилає "change", якщо скрипт змінив текст поля (вставив пробіл).
+   Пробіли під час набору ставить wwwroot/num.js — він спрацьовує раніше за Blazor. *@
 <input type="text" inputmode="decimal" autocomplete="off" class="num"
-       value="@Display" @onchange="OnChange"
-       oninput="numInput.input(this)" onfocus="numInput.focus(this)" @attributes="Attrs" />
+       value="@text" @oninput="OnInput" @onfocus="() => focused = true" @onblur="OnBlur" @attributes="Attrs" />
 
 @code {
     [Parameter] public decimal Value { get; set; }
     [Parameter] public EventCallback<decimal> ValueChanged { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Attrs { get; set; }
 
-    private string Display => Format(Value);
+    private string text = "";
+    private decimal? shown;
+    private bool focused;
 
-    private async Task OnChange(ChangeEventArgs e)
+    // Поки людина набирає, не перезаписуємо її текст; інакше показуємо актуальне значення.
+    protected override void OnParametersSet()
     {
-        var v = Parse(e.Value?.ToString());
+        if (focused || shown == Value) return;
+        text = Format(Value);
+        shown = Value;
+    }
+
+    private async Task OnInput(ChangeEventArgs e)
+    {
+        text = e.Value?.ToString() ?? "";
+        var v = Parse(text);
+        shown = v;
         if (v == Value) return;
         Value = v;
         await ValueChanged.InvokeAsync(v);
+    }
+
+    private void OnBlur()
+    {
+        focused = false;
+        text = Format(Value);
+        shown = Value;
     }
 
     public static string Format(decimal v)
@@ -27,7 +47,11 @@
     public static decimal Parse(string? s)
     {
         if (string.IsNullOrWhiteSpace(s)) return 0;
-        var clean = new string(s.Where(c => char.IsDigit(c) || c is ',' or '.' or '-').ToArray()).Replace(',', '.');
-        return decimal.TryParse(clean, NumberStyles.Number, CultureInfo.InvariantCulture, out var v) ? v : 0;
+        var clean = new string(s.Where(c => char.IsAsciiDigit(c) || c is ',' or '.').ToArray()).Replace(',', '.');
+        var dot = clean.IndexOf('.');
+        if (dot >= 0) clean = clean[..(dot + 1)] + clean[(dot + 1)..].Replace(".", "");
+        if (clean.EndsWith('.')) clean = clean[..^1];
+        if (clean.StartsWith('.')) clean = "0" + clean;
+        return decimal.TryParse(clean, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var v) ? v : 0;
     }
 }

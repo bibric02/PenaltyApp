@@ -62,15 +62,17 @@ sb.Append("<p><b>Загальна сума штрафних санкцій: ").A
             sb.Append(".</p>");
         }
 
-        foreach (var r in rows)
+        // Одна накладна може закривати два етапи (два рядки в таблиці) — у тексті це одна поставка.
+        foreach (var g in rows.GroupBy(r => r.InvoiceId))
         {
+            var r = g.First();
             var inv = string.IsNullOrWhiteSpace(r.Invoice) ? "____" : WebUtility.HtmlEncode(r.Invoice);
             var invDate = r.InvoiceDate is null ? "____" : Fmt.Date(r.InvoiceDate.Value);
             sb.Append(P).Append("Відповідно до видаткової накладної № ").Append(inv)
               .Append(" від ").Append(invDate)
-              .Append(" Постачальником ").Append(r.Days > 0 ? "лише " : "").Append(Fmt.Date(r.Actual))
-              .Append(" здійснено поставку Товару у кількості ").Append(Fmt.Qty(r.Qty))
-              .Append(" ").Append(WebUtility.HtmlEncode(r.Unit)).Append(" на суму ").Append(Fmt.Money(r.Value))
+              .Append(" Постачальником ").Append(g.Any(x => x.Days > 0) ? "лише " : "").Append(Fmt.Date(r.Actual))
+              .Append(" здійснено поставку Товару у кількості ").Append(Fmt.Qty(g.Sum(x => x.Qty)))
+              .Append(" ").Append(WebUtility.HtmlEncode(r.Unit)).Append(" на суму ").Append(Fmt.Money(g.Sum(x => x.Value)))
               .Append(" грн до військової частини ").Append(WebUtility.HtmlEncode(r.Place)).Append(".</p>");
         }
     }
