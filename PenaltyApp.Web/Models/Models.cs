@@ -91,8 +91,20 @@ public class Delivery
 
 public class AppData
 {
+    /// <summary>Назва розрахунку (для списку збережених).</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>Під яким записом у списку збережених лежить цей розрахунок (null — ще не зберігався).</summary>
+    public Guid? SaveId { get; set; }
+
     public Settings Settings { get; set; } = new();
     public List<Delivery> Deliveries { get; set; } = new();
+
+    /// <summary>Нічого не заповнено — можна замінити без питань.</summary>
+    public bool IsEmpty => Name == "" && Deliveries.All(d =>
+        d.Place == "" &&
+        d.Stages.All(s => s.DueDate is null && s.Qty == 0 && s.Value == 0) &&
+        d.Invoices.All(p => p.Date is null && p.Qty == 0 && p.Invoice == "" && p.InvoiceDate is null));
 
     public static AppData CreateDefault() => new() { Deliveries = { Delivery.CreateDefault() } };
 }
@@ -118,3 +130,12 @@ public record ResultRow(
     DateOnly? InvoiceDate = null,
     string Unit = "кг",
     Guid InvoiceId = default);
+
+/// <summary>Запис у списку збережених розрахунків.</summary>
+public class SavedCalc
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public DateTime SavedAt { get; set; }
+    public AppData Data { get; set; } = new();
+}

@@ -1,46 +1,98 @@
 @page "/"
 @page "/index.html"
-@using System.Globalization
 @inject StorageService Store
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
-<PageTitle>Розрахунок пені та штрафу</PageTitle>
+<PageTitle>@L.T("Розрахунок пені та штрафу", "Расчёт пени и штрафа", "Penalty and fine calculation")</PageTitle>
 
 <main>
 @if (data is null)
 {
-    <p>Завантаження…</p>
+    <p>@L.T("Завантаження…", "Загрузка…", "Loading…")</p>
 }
 else
 {
     <div class="noprint">
-        <h1>Розрахунок пені та штрафу за прострочення поставки</h1>
+        <div class="top">
+            <h1>@L.T("Розрахунок пені та штрафу за прострочення поставки", "Расчёт пени и штрафа за просрочку поставки", "Late delivery penalty and fine calculator")</h1>
+            <select class="lang" value="@L.Lang" @onchange="SetLang" aria-label="Language">
+                @foreach (var (langCode, langName) in L.Languages)
+                {
+                    <option value="@langCode">@langName</option>
+                }
+            </select>
+        </div>
+
+        <section class="card saves">
+            <div class="saves-head">
+                <label class="grow">@L.T("Назва розрахунку", "Название расчёта", "Calculation name")
+                    <input @bind="data.Name" @bind:event="oninput" @bind:after="Changed"
+                           placeholder="@L.T("напр. Договір №15, в/ч А1234", "напр. Договор №15, в/ч А1234", "e.g. Contract #15, unit A1234")" /></label>
+                <button class="p" @onclick="SaveCopy">💾 @L.T("Зберегти", "Сохранить", "Save")</button>
+                <button @onclick="NewCalc">+ @L.T("Новий розрахунок", "Новый расчёт", "New calculation")</button>
+            </div>
+            <div class="mut autosave">
+                <span>✓ @L.T("Усі зміни автоматично зберігаються на цьому пристрої", "Все изменения автоматически сохраняются на этом устройстве", "All changes are saved automatically on this device")@(savedAt is { } t ? " · " + t.ToString("HH:mm:ss") : "")</span>
+                @if (Dirty)
+                {
+                    <span class="warn">· @L.T("є зміни, не внесені до списку збережених", "есть изменения, не внесённые в список сохранённых", "changes not yet saved to the list")</span>
+                }
+            </div>
+
+            <details open="@(saves.Count > 0)">
+                <summary>@L.T("Збережені розрахунки", "Сохранённые расчёты", "Saved calculations") (@saves.Count)</summary>
+                @if (saves.Count == 0)
+                {
+                    <p class="mut">@L.T("Поки що нічого. Натисніть «Зберегти», щоб додати поточний розрахунок.", "Пока ничего. Нажмите «Сохранить», чтобы добавить текущий расчёт.", "Nothing yet. Press “Save” to add the current calculation.")</p>
+                }
+                <ul class="save-list">
+                    @foreach (var s in saves)
+                    {
+                        <li @key="s.Id" class="@(s.Id == data.SaveId ? "current" : "")">
+                            <span class="grow">
+                                <b>@(string.IsNullOrWhiteSpace(s.Name) ? L.T("Без назви", "Без названия", "Untitled") : s.Name)</b>
+                                <span class="mut">@s.SavedAt.ToString("dd.MM.yyyy HH:mm")@(s.Id == data.SaveId ? " · " + L.T("відкрито зараз", "открыт сейчас", "open now") : "")</span>
+                            </span>
+                            <button @onclick="() => Open(s)">@L.T("Відкрити", "Открыть", "Open")</button>
+                            <button class="x" title="@L.T("Видалити", "Удалить", "Delete")" @onclick="() => DeleteSave(s)">✕</button>
+                        </li>
+                    }
+                </ul>
+                <div class="bar">
+                    <button @onclick="Export">⬇ @L.T("Зберегти у файл", "Сохранить в файл", "Export to file")</button>
+                    <label class="btn">⬆ @L.T("Відкрити з файлу", "Открыть из файла", "Import from file")
+                        <InputFile accept=".json,application/json" OnChange="Import" hidden /></label>
+                    <span class="mut">@L.T("Файл — щоб перенести розрахунок на інший пристрій або зберегти копію.", "Файл — чтобы перенести расчёт на другое устройство или сохранить копию.", "Use a file to move a calculation to another device or keep a backup.")</span>
+                </div>
+            </details>
+        </section>
 
         <section class="card">
-            <h2>Параметри</h2>
+            <h2>@L.T("Параметри", "Параметры", "Settings")</h2>
             <div class="params">
-                <label>Пеня, % за день
+                <label>@L.T("Пеня, % за день", "Пеня, % в день", "Penalty, % per day")
                     <NumInput @bind-Value="data.Settings.PenaltyPercent" @bind-Value:after="Changed" /></label>
-                <label>Штраф, % від вартості
+                <label>@L.T("Штраф, % від вартості", "Штраф, % от стоимости", "Fine, % of value")
                     <NumInput @bind-Value="data.Settings.FinePercent" @bind-Value:after="Changed" /></label>
-                <label>Штраф при прострочці, днів понад
-                    <input type="number" step="1" min="0" @bind="data.Settings.FineThresholdDays" @bind:after="Changed" /></label>
+                <label>@L.T("Штраф при прострочці, днів понад", "Штраф при просрочке, дней свыше", "Fine if overdue by more than, days")
+                    <input type="number" step="1" min="0" @bind="data.Settings.FineThresholdDays" @bind:event="oninput" @bind:after="Changed" /></label>
             </div>
         </section>
 
-        <h2>Поставки</h2>
+        <h2>@L.T("Поставки", "Поставки", "Deliveries")</h2>
         @foreach (var d in data.Deliveries)
         {
+            var u = L.Unit(d.Unit);
             <section class="card" @key="d.Id">
                 <div class="grid">
-                    <label>Місце поставки (№ військової частини)
-                        <input @bind="d.Place" @bind:after="Changed" /></label>
-                    <label>Одиниця виміру
+                    <label>@L.T("Місце поставки (№ військової частини)", "Место поставки (№ воинской части)", "Delivery place (military unit #)")
+                        <input @bind="d.Place" @bind:event="oninput" @bind:after="Changed" /></label>
+                    <label>@L.T("Одиниця виміру", "Единица измерения", "Unit of measure")
                         <select @bind="d.Unit" @bind:after="Changed">
-                            @foreach (var u in Units.All)
+                            @foreach (var unit in Units.All)
                             {
-                                <option value="@u">@u</option>
+                                <option value="@unit">@L.Unit(unit)</option>
                             }
                             @if (!Units.All.Contains(d.Unit))
                             {
@@ -49,29 +101,27 @@ else
                         </select></label>
                 </div>
 
-                <h3>Етапи поставки за заявкою</h3>
+                <h3>@L.T("Етапи поставки за заявкою", "Этапы поставки по заявке", "Delivery stages (as ordered)")</h3>
                 @for (var i = 0; i < d.Stages.Count; i++)
                 {
                     var st = d.Stages[i];
                     var n = i + 1;
                     <div class="row stage-row" @key="st.Id">
                         <span class="num-badge">@n</span>
-                        <label>Дата поставки за заявкою
-                            <input type="date" @bind="st.DueDate" @bind:after="Changed" />
-                            <span class="calc">&nbsp;</span></label>
-                        <label>Кількість, @d.Unit
+                        <label>@L.T("Дата поставки за заявкою", "Дата поставки по заявке", "Due date")
+                            <DateInput @bind-Value="st.DueDate" @bind-Value:after="Changed" /></label>
+                        <label>@L.T("Кількість", "Количество", "Quantity"), @u
                             <NumInput Value="st.Qty" ValueChanged="v => Set(() => st.SetQty(v))" />
                             <span class="calc">&nbsp;</span></label>
-                        <label>Ціна за 1 @d.Unit, грн
-                            
+                        <label>@L.T("Ціна за 1", "Цена за 1", "Price per") @u, @L.Uah
                             <NumInput Value="st.Price" ValueChanged="v => Set(() => st.SetPrice(v))" />
                             <span class="calc">&nbsp;</span></label>
-                        <label>Вартість, грн
+                        <label>@L.T("Вартість", "Стоимость", "Value"), @L.Uah
                             <NumInput Value="st.Value" ValueChanged="v => Set(() => st.SetValue(v))" />
                             @if (st.ValueEdited)
                             {
-                                <span class="calc edited">змінено вручну · за ціною @Fmt.Money(st.CalcValue)
-                                    <button type="button" class="link" title="Повернути розрахункову вартість" @onclick="() => Set(st.ResetValue)">↺ повернути</button></span>
+                                <span class="calc edited">@L.T("змінено вручну · за ціною", "изменено вручную · по цене", "edited manually · by price") @Fmt.Money(st.CalcValue)
+                                    <button type="button" class="link" @onclick="() => Set(st.ResetValue)">↺ @L.T("повернути", "вернуть", "reset")</button></span>
                             }
                             else if (st.Qty > 0 && st.Price > 0)
                             {
@@ -82,61 +132,53 @@ else
                                 <span class="calc">&nbsp;</span>
                             }
                         </label>
-                        <button class="x" title="Видалити етап" disabled="@(d.Stages.Count == 1)" @onclick="() => RemoveStage(d, st)">✕</button>
+                        <button class="x" title="@L.T("Видалити етап", "Удалить этап", "Delete stage")" disabled="@(d.Stages.Count == 1)" @onclick="() => RemoveStage(d, st)">✕</button>
                     </div>
                 }
                 <div class="bar">
-                    <button @onclick="() => AddStage(d)">+ Додати етап</button>
-                    <span class="mut">За заявкою: @Fmt.Qty(d.TotalQty) @d.Unit на @Fmt.Money(d.TotalValue) грн</span>
+                    <button @onclick="() => AddStage(d)">+ @L.T("Додати етап", "Добавить этап", "Add stage")</button>
+                    <span class="mut">@L.T("За заявкою", "По заявке", "Ordered"): @Fmt.Qty(d.TotalQty) @u @L.T("на", "на", "for") @Fmt.Money(d.TotalValue) @L.Uah</span>
                 </div>
 
-                <h3>Накладні (фактичні поставки)</h3>
+                <h3>@L.T("Накладні (фактичні поставки)", "Накладные (фактические поставки)", "Invoices (actual deliveries)")</h3>
                 @foreach (var p in d.Invoices)
                 {
                     <div class="row inv-row" @key="p.Id">
-                        <label>Дата поставки
-                            <input type="date" @bind="p.Date" @bind:after="Changed" /></label>
-                        <label>Кількість, @d.Unit
+                        <label>@L.T("Дата поставки", "Дата поставки", "Delivery date")
+                            <DateInput @bind-Value="p.Date" @bind-Value:after="Changed" /></label>
+                        <label>@L.T("Кількість", "Количество", "Quantity"), @u
                             <NumInput @bind-Value="p.Qty" @bind-Value:after="Changed" /></label>
-                        <label>№ накладної
-                            <input @bind="p.Invoice" @bind:after="Changed" /></label>
-                        <label>Дата накладної
-                            <input type="date" @bind="p.InvoiceDate" @bind:after="Changed" /></label>
-                        <button class="x" title="Видалити накладну" @onclick="() => RemoveInvoice(d, p)">✕</button>
+                        <label>@L.T("№ накладної", "№ накладной", "Invoice #")
+                            <input @bind="p.Invoice" @bind:event="oninput" @bind:after="Changed" /></label>
+                        <label>@L.T("Дата накладної", "Дата накладной", "Invoice date")
+                            <DateInput @bind-Value="p.InvoiceDate" @bind-Value:after="Changed" /></label>
+                        <button class="x" title="@L.T("Видалити накладну", "Удалить накладную", "Delete invoice")" @onclick="() => RemoveInvoice(d, p)">✕</button>
                     </div>
                 }
                 <div class="bar">
-                    <button @onclick="() => AddInvoice(d)">+ Додати накладну</button>
+                    <button @onclick="() => AddInvoice(d)">+ @L.T("Додати накладну", "Добавить накладную", "Add invoice")</button>
                     <span class="@(d.Remaining < 0 ? "bad" : "mut")">
-                        Поставлено @Fmt.Qty(d.Delivered) з @Fmt.Qty(d.TotalQty) @d.Unit,
-                        @(d.Remaining < 0 ? "перевищення (не враховується)" : "залишок") @Fmt.Qty(Math.Abs(d.Remaining)) @d.Unit
+                        @L.T("Поставлено", "Поставлено", "Delivered") @Fmt.Qty(d.Delivered) @L.T("з", "из", "of") @Fmt.Qty(d.TotalQty) @u,
+                        @(d.Remaining < 0 ? L.T("перевищення (не враховується)", "превышение (не учитывается)", "excess (not counted)") : L.T("залишок", "остаток", "remaining")) @Fmt.Qty(Math.Abs(d.Remaining)) @u
                     </span>
                 </div>
 
                 <div class="bar end">
-                    <button class="x" @onclick="() => RemoveDelivery(d)">Видалити поставку</button>
+                    <button class="x" @onclick="() => RemoveDelivery(d)">@L.T("Видалити поставку", "Удалить поставку", "Delete delivery")</button>
                 </div>
             </section>
         }
         <div class="bar">
-            <button class="p" @onclick="AddDelivery">+ Додати поставку</button>
-            <button class="p" @onclick="OpenPdf">Створити PDF / Word</button>
-            <button @onclick="ClearAll">Очистити все</button>
+            <button class="p" @onclick="AddDelivery">+ @L.T("Додати поставку", "Добавить поставку", "Add delivery")</button>
+            <button class="p" @onclick="OpenPdf">@L.T("Створити PDF / Word", "Создать PDF / Word", "Create PDF / Word")</button>
         </div>
     </div>
 
     <section class="results">
-        <h2>Пеня за Товар, поставлений з порушенням строків</h2>
+        <h2>@L.T("Пеня за Товар, поставлений з порушенням строків", "Пеня за Товар, поставленный с нарушением сроков", "Penalty for goods delivered late")</h2>
         <div class="wrap">
             <table>
-                <thead>
-                <tr>
-                    <th>Місце поставки</th><th>Дата поставки відповідно заявки</th>
-                    <th>Дата поставки Товару (фактично)</th><th>Кількість Товару@(UnitHeader)</th>
-                    <th>Вартість поставленого Товару (грн)</th><th>Кількість днів прострочення</th>
-                    <th>Сума пені (грн)</th>
-                </tr>
-                </thead>
+                <thead><tr>@Headers(L.T("Сума пені", "Сумма пени", "Penalty amount"))</tr></thead>
                 <tbody>
                 @foreach (var r in rows)
                 {
@@ -147,24 +189,17 @@ else
                 }
                 @if (rows.Count == 0)
                 {
-                    <tr><td colspan="7" class="empty">Заповніть дані поставок вище.</td></tr>
+                    <tr><td colspan="7" class="empty">@L.T("Заповніть дані поставок вище.", "Заполните данные поставок выше.", "Fill in the deliveries above.")</td></tr>
                 }
                 </tbody>
             </table>
         </div>
-        <p class="total">Загальна сума пені: @Money(rows.Sum(r => r.Penalty)) грн</p>
+        <p class="total">@L.T("Загальна сума пені", "Общая сумма пени", "Total penalty"): @Money(rows.Sum(r => r.Penalty)) @L.Uah</p>
 
-        <h2>Штраф за поставлений Товар з порушенням строку понад @data.Settings.FineThresholdDays днів</h2>
+        <h2>@L.T("Штраф за поставлений Товар з порушенням строку понад", "Штраф за Товар, поставленный с нарушением срока свыше", "Fine for goods delivered more than") @data.Settings.FineThresholdDays @L.T("днів", "дней", "days late")</h2>
         <div class="wrap">
             <table>
-                <thead>
-                <tr>
-                    <th>Місце поставки</th><th>Дата поставки відповідно заявки</th>
-                    <th>Дата поставки Товару (фактично)</th><th>Кількість Товару@(UnitHeader)</th>
-                    <th>Вартість поставленого Товару (грн)</th><th>Кількість днів прострочення</th>
-                    <th>Сума штрафу (грн)</th>
-                </tr>
-                </thead>
+                <thead><tr>@Headers(L.T("Сума штрафу", "Сумма штрафа", "Fine amount"))</tr></thead>
                 <tbody>
                 @foreach (var r in rows.Where(x => x.OverThreshold))
                 {
@@ -175,12 +210,12 @@ else
                 }
                 @if (!rows.Any(x => x.OverThreshold))
                 {
-                    <tr><td colspan="7" class="empty">Немає поставок із простроченням понад @data.Settings.FineThresholdDays днів.</td></tr>
+                    <tr><td colspan="7" class="empty">@L.T("Немає поставок із простроченням понад", "Нет поставок с просрочкой свыше", "No deliveries overdue by more than") @data.Settings.FineThresholdDays @L.T("днів.", "дней.", "days.")</td></tr>
                 }
                 </tbody>
             </table>
         </div>
-        <p class="total">Загальна сума штрафу: @Money(rows.Sum(r => r.Fine)) грн</p>
+        <p class="total">@L.T("Загальна сума штрафу", "Общая сумма штрафа", "Total fine"): @Money(rows.Sum(r => r.Fine)) @L.Uah</p>
     </section>
 }
 </main>
@@ -188,10 +223,13 @@ else
 @code {
     private AppData? data;
     private List<ResultRow> rows = new();
+    private List<SavedCalc> saves = new();
+    private DateTime? savedAt;
 
     protected override async Task OnInitializedAsync()
     {
         data = await Store.LoadAsync();
+        saves = await Store.ListAsync();
         Recalc();
     }
 
@@ -201,7 +239,98 @@ else
     private async Task Changed()
     {
         Recalc();
-        await Store.SaveAsync(data!);
+        if (await Store.SaveAsync(data!)) savedAt = DateTime.Now;
+    }
+
+    // Поточний розрахунок відрізняється від своєї копії в списку збережених (або ще не зберігався).
+    private bool Dirty
+    {
+        get
+        {
+            if (data is null || data.IsEmpty) return false;
+            var saved = saves.FirstOrDefault(s => s.Id == data.SaveId);
+            return saved is null || StorageService.ToJson(saved.Data) != StorageService.ToJson(data);
+        }
+    }
+
+    private async Task<bool> ConfirmReplace()
+        => !Dirty || await JS.InvokeAsync<bool>("confirm", L.T(
+            "Поточний розрахунок не збережено у списку. Замінити його?\n(Щоб не втратити — натисніть «Скасувати» і «Зберегти».)",
+            "Текущий расчёт не сохранён в списке. Заменить его?\n(Чтобы не потерять — нажмите «Отмена» и «Сохранить».)",
+            "The current calculation is not saved to the list. Replace it?\n(To keep it, press Cancel and then Save.)"));
+
+    private async Task SaveCopy()
+    {
+        if (string.IsNullOrWhiteSpace(data!.Name))
+            data.Name = L.T("Розрахунок", "Расчёт", "Calculation") + " " + DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+        await Store.SaveCopyAsync(data);
+        saves = await Store.ListAsync();
+        savedAt = DateTime.Now;
+    }
+
+    private async Task Open(SavedCalc s)
+    {
+        if (s.Id == data!.SaveId && !Dirty) return;
+        if (!await ConfirmReplace()) return;
+        data = StorageService.Clone(s.Data);
+        data.SaveId = s.Id;
+        await Changed();
+    }
+
+    private async Task NewCalc()
+    {
+        if (!await ConfirmReplace()) return;
+        data = AppData.CreateDefault();
+        await Changed();
+    }
+
+    private async Task DeleteSave(SavedCalc s)
+    {
+        var name = string.IsNullOrWhiteSpace(s.Name) ? L.T("Без назви", "Без названия", "Untitled") : s.Name;
+        if (!await JS.InvokeAsync<bool>("confirm", L.T("Видалити зі збережених: ", "Удалить из сохранённых: ", "Delete saved calculation: ") + name + "?")) return;
+        await Store.DeleteAsync(s.Id);
+        if (data!.SaveId == s.Id) { data.SaveId = null; await Changed(); }
+        saves = await Store.ListAsync();
+    }
+
+    private async Task Export()
+    {
+        var name = string.IsNullOrWhiteSpace(data!.Name) ? "rozrahunok" : data.Name;
+        name = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c is '/' or '\\' or ':' ? '_' : c)).Trim();
+        await JS.InvokeVoidAsync("appFiles.saveText", name + ".json", StorageService.ToJson(data, indented: true), "application/json");
+    }
+
+    private async Task Import(InputFileChangeEventArgs e)
+    {
+        string text;
+        try
+        {
+            using var reader = new StreamReader(e.File.OpenReadStream(20 * 1024 * 1024));
+            text = await reader.ReadToEndAsync();
+        }
+        catch { text = ""; }
+        var imported = StorageService.FromJson(text);
+        if (imported is null)
+        {
+            await JS.InvokeVoidAsync("alert", L.T("Не вдалося прочитати файл розрахунку.", "Не удалось прочитать файл расчёта.", "Could not read the calculation file."));
+            return;
+        }
+        if (!await ConfirmReplace()) return;
+        if (string.IsNullOrWhiteSpace(imported.Name)) imported.Name = Path.GetFileNameWithoutExtension(e.File.Name);
+        if (saves.Any(s => s.Name == imported.Name)) imported.Name += " (" + L.T("з файлу", "из файла", "from file") + ")";
+        // Додаємо до списку збережених як окремий запис, щоб нічого не перезаписати.
+        imported.SaveId = null;
+        data = imported;
+        await Store.SaveCopyAsync(data);
+        saves = await Store.ListAsync();
+        await Changed();
+    }
+
+    private async Task SetLang(ChangeEventArgs e)
+    {
+        L.Lang = L.Normalize(e.Value?.ToString());
+        await JS.InvokeVoidAsync("localStorage.setItem", L.StorageKey, L.Lang);
+        await JS.InvokeVoidAsync("appFiles.setLang", L.Lang);
     }
 
     private Task AddDelivery()
@@ -210,11 +339,12 @@ else
         return Changed();
     }
 
-    private Task RemoveDelivery(Delivery d)
+    private async Task RemoveDelivery(Delivery d)
     {
+        if (!await JS.InvokeAsync<bool>("confirm", L.T("Видалити цю поставку?", "Удалить эту поставку?", "Delete this delivery?"))) return;
         data!.Deliveries.Remove(d);
-        if (data.Deliveries.Count == 0) data.Deliveries.AddRange(AppData.CreateDefault().Deliveries);
-        return Changed();
+        if (data.Deliveries.Count == 0) data.Deliveries.Add(Delivery.CreateDefault());
+        await Changed();
     }
 
     private Task Set(Action change) { change(); return Changed(); }
@@ -225,7 +355,7 @@ else
     {
         if (d.Stages.Count == 1) return;
         if ((st.DueDate is not null || st.Qty > 0 || st.Value > 0) &&
-            !await JS.InvokeAsync<bool>("confirm", "Видалити цей етап?")) return;
+            !await JS.InvokeAsync<bool>("confirm", L.T("Видалити цей етап?", "Удалить этот этап?", "Delete this stage?"))) return;
         d.Stages.Remove(st);
         await Changed();
     }
@@ -233,23 +363,26 @@ else
     private Task AddInvoice(Delivery d) { d.Invoices.Add(new Part()); return Changed(); }
     private Task RemoveInvoice(Delivery d, Part p) { d.Invoices.Remove(p); return Changed(); }
 
-    private async Task ClearAll()
-    {
-        if (!await JS.InvokeAsync<bool>("confirm", "Очистити всі поставки?")) return;
-        data!.Deliveries = AppData.CreateDefault().Deliveries;
-        await Changed();
-    }
-
-    // Відкриває редактор документа перед збереженням у PDF.
+    // Відкриває редактор документа перед збереженням у PDF / Word.
     private void OpenPdf() => Nav.NavigateTo("pdf");
+
+    private RenderFragment Headers(string last) => @<text>
+        <th>@L.T("Місце поставки", "Место поставки", "Delivery place")</th>
+        <th>@L.T("Дата поставки відповідно заявки", "Дата поставки согласно заявке", "Due date (as ordered)")</th>
+        <th>@L.T("Дата поставки Товару (фактично)", "Дата поставки Товара (фактически)", "Actual delivery date")</th>
+        <th>@L.T("Кількість Товару", "Количество Товара", "Quantity")@UnitHeader</th>
+        <th>@L.T("Вартість поставленого Товару", "Стоимость поставленного Товара", "Value of goods delivered") (@L.Uah)</th>
+        <th>@L.T("Кількість днів прострочення", "Количество дней просрочки", "Days overdue")</th>
+        <th>@last (@L.Uah)</th>
+    </text>;
 
     // Якщо всі поставки в одних одиницях — пишемо їх у заголовку, інакше — у кожній клітинці.
     private string? CommonUnit => rows.Select(r => r.Unit).Distinct().Count() == 1 ? rows[0].Unit
         : rows.Count == 0 ? data!.Deliveries.FirstOrDefault()?.Unit : null;
 
-    private string UnitHeader => CommonUnit is { } u ? $" ({u})" : "";
+    private string UnitHeader => CommonUnit is { } u ? $" ({L.Unit(u)})" : "";
 
-    private string QtyCell(ResultRow r) => CommonUnit is null ? $"{Fmt.Qty(r.Qty)} {r.Unit}" : Fmt.Qty(r.Qty);
+    private string QtyCell(ResultRow r) => CommonUnit is null ? $"{Fmt.Qty(r.Qty)} {L.Unit(r.Unit)}" : Fmt.Qty(r.Qty);
 
     private static string Money(decimal v) => Fmt.Money(v);
     private static string Date(DateOnly d) => Fmt.Date(d);

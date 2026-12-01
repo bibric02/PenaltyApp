@@ -1,0 +1,100 @@
+@using System.Globalization
+@using System.Text.RegularExpressions
+
+@* Поле дати: можна набрати "12.09", "1209", "12.09.26" — рік за замовчуванням поточний.
+   Кнопка 📅 відкриває звичайний календар. Значення передається на кожне натискання (див. NumInput). *@
+<span class="date-in">
+    <input type="text" inputmode="numeric" autocomplete="off" class="date @(invalid ? "invalid" : "")"
+           placeholder="@L.T("дд.мм", "дд.мм", "dd.mm")" value="@text"
+           @oninput="OnInput" @onfocus="() => focused = true" @onblur="OnBlur" />
+    <span class="cal" title="@L.T("Вибрати в календарі", "Выбрать в календаре", "Pick from calendar")">📅
+        <input type="date" tabindex="-1" value="@(Value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))"
+               onclick="try{this.showPicker()}catch(e){}" @onchange="OnPick" />
+    </span>
+</span>
+@if (invalid)
+{
+    <span class="calc edited">@L.T("Невірна дата, напр. 12.09", "Неверная дата, напр. 12.09", "Invalid date, e.g. 12.09")</span>
+}
+
+@code {
+    [Parameter] public DateOnly? Value { get; set; }
+    [Parameter] public EventCallback<DateOnly?> ValueChanged { get; set; }
+
+    private string text = "";
+    private DateOnly? shown;
+    private bool initialized, focused, invalid;
+
+    protected override void OnParametersSet()
+    {
+        if (focused || (initialized && shown == Value)) return;
+        initialized = true;
+        text = Format(Value);
+        shown = Value;
+    }
+
+    private async Task OnInput(ChangeEventArgs e)
+    {
+        text = e.Value?.ToString() ?? "";
+        if (!TryParse(text, out var v)) return;
+        invalid = false;
+        shown = v;
+        if (v == Value) return;
+        Value = v;
+        await ValueChanged.InvokeAsync(v);
+    }
+
+    private void OnBlur()
+    {
+        focused = false;
+        invalid = !TryParse(text, out _);
+        if (!invalid) { text = Format(Value); shown = Value; }
+    }
+
+    private async Task OnPick(ChangeEventArgs e)
+    {
+        DateOnly? v = DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+        invalid = false;
+        text = Format(v);
+        shown = v;
+        Value = v;
+        await ValueChanged.InvokeAsync(v);
+    }
+
+    public static string Format(DateOnly? d) => d?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) ?? "";
+
+    /// <summary>12.09 / 1209 / 12.9.26 / 12.09.2026 / 12092026. Порожньо — теж коректно (дата не вказана).</summary>
+    public static bool TryParse(string? s, out DateOnly? value)
+    {
+        value = null;
+        if (string.IsNullOrWhiteSpace(s)) return true;
+        var parts = Regex.Split(s.Trim(), @"\D+").Where(p => p.Length > 0).ToArray();
+        int d, m, y = DateTime.Today.Year;
+        if (parts.Length == 1)
+        {
+            var p = parts[0];
+            switch (p.Length)
+            {
+                case 4: d = int.Parse(p[..2]); m = int.Parse(p[2..]); break;
+                case 6: d = int.Parse(p[..2]); m = int.Parse(p[2..4]); y = 2000 + int.Parse(p[4..]); break;
+                case 8: d = int.Parse(p[..2]); m = int.Parse(p[2..4]); y = int.Parse(p[4..]); break;
+                default: return false;
+            }
+        }
+        else if (parts.Length is 2 or 3 && parts.All(p => p.Length <= 4))
+        {
+            d = int.Parse(parts[0]); m = int.Parse(parts[1]);
+            if (parts.Length == 3)
+            {
+                if (parts[2].Length is 1 or 2) y = 2000 + int.Parse(parts[2]);
+                else if (parts[2].Length == 4) y = int.Parse(parts[2]);
+                else return false;
+            }
+        }
+        else return false;
+
+        if (y < 1900 || y > 2200 || m < 1 || m > 12 || d < 1 || d > DateTime.DaysInMonth(y, m)) return false;
+        value = new DateOnly(y, m, d);
+        return true;
+    }
+}

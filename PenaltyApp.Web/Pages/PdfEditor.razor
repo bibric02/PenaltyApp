@@ -3,35 +3,35 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
-<PageTitle>Документ: PDF / Word</PageTitle>
+<PageTitle>@L.T("Документ: PDF / Word", "Документ: PDF / Word", "Document: PDF / Word")</PageTitle>
 
 <div class="toolbar noprint">
-    <button onmousedown="event.preventDefault()" @onclick="Back">← Назад</button>
-    <button class="p" onmousedown="event.preventDefault()" @onclick="SavePdf">Зберегти PDF</button>
-    <button class="p" onmousedown="event.preventDefault()" @onclick="SaveWord">Зберегти Word</button>
+    <button onmousedown="event.preventDefault()" @onclick="Back">← @L.T("Назад", "Назад", "Back")</button>
+    <button class="p" onmousedown="event.preventDefault()" @onclick="SavePdf">@L.T("Зберегти PDF", "Сохранить PDF", "Save PDF")</button>
+    <button class="p" onmousedown="event.preventDefault()" @onclick="SaveWord">@L.T("Зберегти Word", "Сохранить Word", "Save Word")</button>
     <span class="sep"></span>
-    <button onmousedown="event.preventDefault()" title="Жирний" @onclick='() => Cmd("bold")'><b>B</b></button>
-    <button onmousedown="event.preventDefault()" title="Курсив" @onclick='() => Cmd("italic")'><i>I</i></button>
-    <button onmousedown="event.preventDefault()" title="Підкреслений" @onclick='() => Cmd("underline")'><u>U</u></button>
-    <button onmousedown="event.preventDefault()" title="Маркований список" @onclick='() => Cmd("insertUnorderedList")'>• Список</button>
-    <button onmousedown="event.preventDefault()" title="Заголовок" @onclick='() => Cmd("formatBlock", "<h3>")'>Заголовок</button>
-    <button onmousedown="event.preventDefault()" title="Звичайний текст" @onclick='() => Cmd("formatBlock", "<p>")'>Текст</button>
-    <button onmousedown="event.preventDefault()" title="По лівому краю" @onclick='() => Cmd("justifyLeft")'>⬅</button>
-    <button onmousedown="event.preventDefault()" title="По центру" @onclick='() => Cmd("justifyCenter")'>↔</button>
+    <button onmousedown="event.preventDefault()" title="@L.T("Жирний", "Жирный", "Bold")" @onclick='() => Cmd("bold")'><b>B</b></button>
+    <button onmousedown="event.preventDefault()" title="@L.T("Курсив", "Курсив", "Italic")" @onclick='() => Cmd("italic")'><i>I</i></button>
+    <button onmousedown="event.preventDefault()" title="@L.T("Підкреслений", "Подчёркнутый", "Underline")" @onclick='() => Cmd("underline")'><u>U</u></button>
+    <button onmousedown="event.preventDefault()" title="@L.T("Маркований список", "Маркированный список", "Bulleted list")" @onclick='() => Cmd("insertUnorderedList")'>• @L.T("Список", "Список", "List")</button>
+    <button onmousedown="event.preventDefault()" title="@L.T("Заголовок", "Заголовок", "Heading")" @onclick='() => Cmd("formatBlock", "<h3>")'>@L.T("Заголовок", "Заголовок", "Heading")</button>
+    <button onmousedown="event.preventDefault()" title="@L.T("Звичайний текст", "Обычный текст", "Normal text")" @onclick='() => Cmd("formatBlock", "<p>")'>@L.T("Текст", "Текст", "Text")</button>
+    <button onmousedown="event.preventDefault()" title="@L.T("По лівому краю", "По левому краю", "Align left")" @onclick='() => Cmd("justifyLeft")'>⬅</button>
+    <button onmousedown="event.preventDefault()" title="@L.T("По центру", "По центру", "Center")" @onclick='() => Cmd("justifyCenter")'>↔</button>
     <span class="sep"></span>
-    <label class="btn">🖼 Картинка
+    <label class="btn">🖼 @L.T("Картинка", "Картинка", "Image")
         <input type="file" accept="image/*" hidden onchange="pdfEditor.onFile(this)" />
     </label>
-    <select @onchange="ImgSize" title="Розмір вибраної картинки (торкніться картинки)">
-        <option value="">Розмір картинки…</option>
+    <select @onchange="ImgSize" title="@L.T("Розмір вибраної картинки (торкніться картинки)", "Размер выбранной картинки (коснитесь картинки)", "Size of the selected image (tap the image)")">
+        <option value="">@L.T("Розмір картинки…", "Размер картинки…", "Image size…")</option>
         <option value="25">25%</option>
         <option value="50">50%</option>
         <option value="75">75%</option>
         <option value="100">100%</option>
     </select>
-    <button @onclick="RemoveImg">Видалити картинку</button>
+    <button @onclick="RemoveImg">@L.T("Видалити картинку", "Удалить картинку", "Remove image")</button>
     <span class="sep"></span>
-    <label class="fld">Папір
+    <label class="fld">@L.T("Папір", "Бумага", "Paper")
         <select @bind="size" @bind:after="ApplyPage">
             <option value="A4">A4</option>
             <option value="A3">A3</option>
@@ -40,24 +40,23 @@
             <option value="Legal">Legal</option>
         </select>
     </label>
-    <label class="fld">Орієнтація
+    <label class="fld">@L.T("Орієнтація", "Ориентация", "Orientation")
         <select @bind="orient" @bind:after="ApplyPage">
-            <option value="portrait">Книжкова</option>
-            <option value="landscape">Альбомна</option>
+            <option value="portrait">@L.T("Книжкова", "Книжная", "Portrait")</option>
+            <option value="landscape">@L.T("Альбомна", "Альбомная", "Landscape")</option>
         </select>
     </label>
-    <label class="fld">Поля, мм
+    <label class="fld">@L.T("Поля, мм", "Поля, мм", "Margins, mm")
         <input type="number" min="0" max="50" step="1" @bind="margin" @bind:after="ApplyPage" />
     </label>
     <span class="sep"></span>
-    <button @onclick="Refresh">Оновити з даних</button>
+    <button @onclick="Refresh">@L.T("Оновити з даних", "Обновить из данных", "Rebuild from data")</button>
 </div>
 
 <div class="noprint hint">
-    Клацніть будь-де в документі й редагуйте: у тексті, у клітинках таблиць, у порожніх місцях для вступу й приміток.
-    Щоб змінити розмір картинки, торкніться її й оберіть розмір. Текст перед таблицями згенеровано з даних, його теж можна змінювати.
-    За замовчуванням — A4, книжкова орієнтація. «Зберегти Word» створює файл .docx (на телефоні — завантаження
-    або меню «Поділитися»), «Зберегти PDF» відкриває друк — оберіть «Зберегти як PDF».
+    @L.T("Клацніть будь-де в документі й редагуйте: у тексті, у клітинках таблиць, у порожніх місцях для вступу й приміток. Щоб змінити розмір картинки, торкніться її й оберіть розмір. Текст перед таблицями згенеровано з даних, його теж можна змінювати. За замовчуванням — A4, книжкова орієнтація. «Зберегти Word» створює файл .docx (на телефоні — завантаження або меню «Поділитися»), «Зберегти PDF» відкриває друк — оберіть «Зберегти як PDF». Дані розрахунку не втрачаються: після «Назад» усе на місці.",
+         "Нажмите в любом месте документа и редактируйте: текст, ячейки таблиц, пустые места для вступления и примечаний. Чтобы изменить размер картинки, коснитесь её и выберите размер. Документ формируется на украинском языке — это официальный документ; текст тоже можно править. По умолчанию — A4, книжная ориентация. «Сохранить Word» создаёт файл .docx (на телефоне — загрузка или меню «Поделиться»), «Сохранить PDF» открывает печать — выберите «Сохранить как PDF». Данные расчёта не теряются: после «Назад» всё на месте.",
+         "Click anywhere in the document to edit: text, table cells, empty places for the introduction and notes. To resize an image, tap it and choose a size. The document is generated in Ukrainian (it is an official document); you can still edit the text. Default: A4 portrait. “Save Word” creates a .docx file (on a phone — download or the Share menu), “Save PDF” opens printing — choose “Save as PDF”. Your calculation data is kept: after “Back” everything is still there.")
 </div>
 
 <div id="doc" class="paper" contenteditable="true" spellcheck="true"></div>
@@ -102,7 +101,7 @@
 
     private async Task Refresh()
     {
-        if (!await JS.InvokeAsync<bool>("confirm", "Створити документ заново з даних? Внесені правки буде втрачено.")) return;
+        if (!await JS.InvokeAsync<bool>("confirm", L.T("Створити документ заново з даних? Внесені правки буде втрачено.", "Создать документ заново из данных? Внесённые правки будут потеряны.", "Rebuild the document from the data? Your edits will be lost."))) return;
         var data = await Store.LoadAsync();
         html = ReportBuilder.Build(data);
         await JS.InvokeVoidAsync("pdfEditor.init", html);

@@ -56,15 +56,18 @@ public partial class MainWindow : Window
             if (type == "save")
             {
                 var bytes = Convert.FromBase64String(root.GetProperty("base64").GetString() ?? "");
+                var name = root.GetProperty("name").GetString() ?? "document.docx";
+                // .json — файл розрахунку (перенесення/копія), .docx — документ Word.
+                var isData = name.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
                 var sd = new SaveFileDialog
                 {
-                    Filter = "Word (*.docx)|*.docx",
-                    FileName = root.GetProperty("name").GetString() ?? "document.docx",
-                    DefaultExt = ".docx"
+                    Filter = isData ? "Розрахунок (*.json)|*.json" : "Word (*.docx)|*.docx",
+                    FileName = name,
+                    DefaultExt = isData ? ".json" : ".docx"
                 };
                 if (sd.ShowDialog(this) != true) return;
                 await File.WriteAllBytesAsync(sd.FileName, bytes);
-                Process.Start(new ProcessStartInfo(sd.FileName) { UseShellExecute = true });
+                if (!isData) Process.Start(new ProcessStartInfo(sd.FileName) { UseShellExecute = true });
                 return;
             }
             if (type != "print") return;
